@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BB84 QKD — Physical Intercept-Resend Demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      margin: 0;
+    }
+    header {
+      background: #020617;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid #1e293b;
+    }
+    main.layout {
+      display: grid;
+      grid-template-columns: 2.00fr 1.0fr;
+      padding: 1.25rem;
+      position: relative;
+      gap: 16px;
+    }
+    .left-column,
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .card {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 18px;
+      padding: 1.25rem;
+    }
+    .card h2 {
+      margin-top: 0;
+      margin-bottom: 0.75rem;
+      font-size: 1.25rem;
+      color: #93c5fd;
+    }
+    /* Eve card accent — amber */
+    .card.eve-card {
+      border-color: #854d0e;
+      background: #0c0a03;
+    }
+    .card.eve-card h2 { color: #fbbf24; }
+
+    .bit-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+      gap: 10px;
+      margin-top: 0.75rem;
+    }
+    .bit {
+      background: #1e293b;
+      border-radius: 10px;
+      text-align: center;
+      padding: 0.75rem 0;
+      font-size: 1.4rem;
+      font-weight: 700;
+      box-shadow: inset 0 0 0 2px #324054;
+      transition: all 0.3s ease;
+    }
+    /* Eve bits — amber tint */
+    .bit.eve-bit {
+      background: #1c1207;
+      box-shadow: inset 0 0 0 2px #78350f;
+      color: #fbbf24;
+    }
+    .keep   { box-shadow: inset 0 0 0 3px #199446; }
+    .discard {
+      opacity: 0.8;
+      color: rgb(247, 8, 8);
+      border: 2px solid #ce3030;
+    }
+    .bit.basis.discard {
+      color: #f40707;
+      border-color: #ef4444;
+      background: rgba(239, 230, 68, 0.11);
+      opacity: 0.8;
+    }
+    .basis {
+      background: #020617;
+      border: 2px dashed #9914ec;
+      color: #c56bf5;
+    }
+    /* Eve basis — amber dashed */
+    .eve-basis {
+      background: #0c0a03;
+      border: 2px dashed #b45309;
+      color: #fbbf24;
+    }
+    .badge {
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      background: #1e293b;
+    }
+    .badge.eve-badge { background: #1c1207; color: #fbbf24; }
+    .good { color: #22c55e; }
+    .bad  { color: #ef4444; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      display: block;
+    }
+    thead { display: none; }
+    tbody {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 0.7fr;
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+    }
+    th, td {
+      border-bottom: 1px solid #1e293b;
+      padding: 0.45rem;
+      text-align: center;
+    }
+    .card.channel {
+      padding: 0.75rem 1rem;
+      min-height: auto;
+      opacity: 0.85;
+    }
+    .card.channel h2 {
+      font-size: 1.05rem;
+      margin-bottom: 0.4rem;
+      color: #cbd5f5;
+    }
+    .keep-yes { color: #22c55e; font-weight: 900; font-size: 1.1rem; }
+    .keep-no  { color: #ef4444; font-weight: 900; font-size: 1.1rem; }
+    tbody tr {
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    tbody tr.show { opacity: 1; transform: translateY(0); }
+    .right-column {
+      opacity: 0.25;
+      transition: opacity 0.6s ease;
+    }
+    .right-column.revealed { opacity: 1; }
+    .message-card { grid-column: 1 / -1; margin-top: 8px; }
+    .bits { white-space: normal; word-break: break-word; line-height: 1.6; }
+    .message-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .message-left, .message-right { display: flex; flex-direction: column; }
+    .message-left input {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e5e7eb;
+      font-size: 0.95rem;
+      transition: border 0.25s ease;
+    }
+    .message-left input:focus { outline: none; border-color: #60a5fa; }
+    .message-left button {
+      margin-top: 0.4rem;
+      width: fit-content;
+      padding: 0.35rem 0.8rem;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e5e7eb;
+    }
+    .decoded-text {
+      width: 75%;
+      min-height: 12px;
+      resize: none;
+      padding: 0.65rem 0.75rem;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e5e7eb;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      font-size: 0.95rem;
+      transition: border 0.25s ease, box-shadow 0.25s ease;
+    }
+    .decoded-text.filled {
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 2px rgba(96,165,250,0.15);
+    }
+    .locked {
+      opacity: 0.25;
+      pointer-events: none;
+      filter: grayscale(0.6);
+    }
+    button {
+      background: #020617;
+      color: #e5e7eb;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 0.4rem 0.85rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    button:hover { background: #1b213a; border-color: #60a5fa; color: #93c5fd; }
+    button:active { transform: translateY(1px); }
+    button:disabled, .locked button {
+      opacity: 0.35;
+      cursor: not-allowed;
+      filter: grayscale(0.6);
+    }
+    .ghost-btn { background: transparent; border: 1px dashed #334155; color: #94a3b8; }
+    .ghost-btn:hover { border-color: #ef4444; color: #ef4444; }
+    #siftedKey .bit  { border-color: #64748b; }
+    #verifyBits .bit {
+      background: #020617;
+      border: 1px dashed #2ef50b;
+      color: #fbbf24;
+    }
+    #verifyBits .bit.error {
+      background: rgba(239,68,68,0.15);
+      border-color: #ef4444;
+      color: #fecaca;
+    }
+    #finalKey .bit { border-color: #22c55e; color: #86efac; }
+    .bit.verify { position: relative; padding: 0.9rem 0 0.6rem; }
+    .bit-index  { position: absolute; top: 4px; left: 6px; font-size: 0.65rem; opacity: 0.55; }
+    .bit-value  { font-size: 1.4rem; font-weight: 800; }
+    .bit-check  { position: absolute; bottom: 4px; right: 6px; font-size: 0.8rem; }
+    .bit.hidden { opacity: 0.6; filter: blur(1px); }
+    .bit.public { border-color: #f59e0b; background: rgba(245,158,11,0.12); }
+    @keyframes qberPulse {
+      0%   { box-shadow: 0 0 0 0   rgba(239,68,68,0.7); background: rgba(239,68,68,0.15); }
+      70%  { box-shadow: 0 0 0 10px rgba(239,68,68,0);  background: rgba(239,68,68,0.25); }
+      100% { box-shadow: 0 0 0 0   rgba(239,68,68,0);   background: rgba(239,68,68,0.15); }
+    }
+    .qber-alert { color: #fecaca; border: 1px solid #ef4444; animation: qberPulse 1.2s infinite; }
+    .qber-bar {
+      width: 100%;
+      height: 6px;
+      margin-top: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+    .qber-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #facc15, #ef4444);
+      transition: width 0.4s ease;
+    }
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .header-controls { display: flex; align-items: center; gap: 1rem; }
+    .reset-btn { margin-left: auto; }
+    .bit.sift {
+      opacity: 0;
+      transform: scale(0.9);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .bit.sift.show    { opacity: 1; transform: scale(1); }
+    .bit.sift.keep    { border: 2px solid #22c55e; color: #22c55e; }
+    .bit.sift.discard { border: 2px solid #ef4444; color: #ef4444; }
+    .tab-bar {
+      display: flex;
+      gap: 1rem;
+      padding: 0.75rem 1.25rem;
+      background: #020617;
+      border-bottom: 1px solid #1e293b;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid #334155;
+      padding: 0.5rem 1rem;
+      border-radius: 10px;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .tab-btn.active { background: #1e293b; color: #93c5fd; border-color: #60a5fa; }
+    .tab-content        { display: none; }
+    .tab-content.active { display: block; }
+    .classical-wrapper  { padding: 1.5rem; }
+    .section-label { font-size: 0.85rem; opacity: 0.75; margin-bottom: 0.35rem; }
+    .crypto-section { margin-top: 1.5rem; }
+    .section-title {
+      margin: 1rem 0 0.4rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+    .protocol-rail button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      filter: grayscale(0.6);
+    }
+    .key-original { background-color: #00e5ff; color: black; }
+    .key-repeat   { background-color: #ffcc00; color: black; }
+    .key-block    { margin-right: 6px; padding: 2px 6px; border-radius: 6px; }
+    .bit.key-blue   { border: 2px solid #00bfff; }
+    .bit.key-yellow { border: 2px solid #ffcc00; }
+    @keyframes flipFlash {
+      0%   { transform: scale(1);   background-color: transparent; }
+      50%  { transform: scale(1.2); background-color: #ff4d4d; }
+      100% { transform: scale(1);   background-color: transparent; }
+    }
+    .bit-flip { animation: flipFlash 0.4s ease; }
+    .bit.measured {
+      opacity: 0.35;
+      filter: grayscale(0.7);
+      border-color: #475569 !important;
+      background: #0f172a !important;
+    }
+    .bit.active-pulse { box-shadow: 0 0 0 3px #60a5fa; }
+    .pulse-counter {
+      font-size: 14px;
+      letter-spacing: 1px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .pulse-counter strong { color: #60a5fa; }
+
+    /* Eve card — full panel mirroring Alice / Bob */
+    .eve-intercept-panel {
+      border: 1px solid #854d0e;
+      border-radius: 18px;
+      background: #0c0a03;
+      padding: 1.25rem;
+      display: none;           /* hidden when Eve is OFF */
+    }
+    .eve-intercept-panel.active { display: block; }
+    .eve-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+    }
+    .eve-intercept-panel h2 {
+      color: #fbbf24;
+      font-size: 1.25rem;
+      margin: 0;
+    }
+    .eve-collapse-btn {
+      background: transparent;
+      border: 1px dashed #b45309;
+      border-radius: 8px;
+      color: #fbbf24;
+      font-size: 0.75rem;
+      padding: 0.15rem 0.55rem;
+      cursor: pointer;
+      line-height: 1.6;
+      flex-shrink: 0;
+    }
+    .eve-collapse-btn:hover { border-color: #fbbf24; }
+    .eve-panel-body { overflow: hidden; }
+    .eve-panel-body.collapsed { display: none; }
+    /* collapsed state: panel shrinks to just the header bar */
+    .eve-intercept-panel.eve-collapsed { padding-bottom: 0.75rem; }
+    .eve-pd-row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 0.5rem;
+    }
+    /* Eve-step pending / done badges */
+    .eve-phase-badge {
+      font-size: 0.8rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid #b45309;
+      color: #fbbf24;
+      background: #1c1207;
+    }
+    .eve-phase-badge.done { border-color: #22c55e; color: #86efac; background: rgba(34,197,94,0.1); }
+    /* hw status indicator dots */
+    .hw-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .hw-dot.on  { background: #22c55e; box-shadow: 0 0 4px #22c55e; }
+    .hw-dot.off { background: #ef4444; }
+    .protocol-rail {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== HEADER ===== -->
+  <header class="header-bar">
+    <h1>BB84 Quantum Key Distribution</h1>
+    <section class="card channel header-controls">
+      <div>
+        <span class="hw-dot" id="bobHwDot"></span>Bob HW:
+        <span id="bobHwMode" class="badge"></span>
+      </div>
+      <div>
+        <span class="hw-dot" id="eveHwDot"></span>Eve HW:
+        <span id="eveHwMode" class="badge eve-badge"></span>
+      </div>
+      <div>
+        Eve:
+        <span id="eveStatus" class="badge eve-badge"></span>
+        <button class="ghost-btn" onclick="toggleEve()">Toggle Eve</button>
+      </div>
+      <button class="ghost-btn reset-btn" onclick="reset()">Reset experiment</button>
+    </section>
+  </header>
+
+  <!-- ===== TABS ===== -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('quantum')">🔬 Quantum Protocol</button>
+    <button class="tab-btn"        onclick="switchTab('classical')">🔐 Classical Encryption</button>
+  </div>
+
+  <!-- ===== QUANTUM TAB ===== -->
+  <div id="quantumTab" class="tab-content active">
+    <main class="layout">
+
+      <!-- LEFT COLUMN -->
+      <div class="left-column">
+
+        <!-- Steps 1 & 2 -->
+        <div class="protocol-rail">
+          <button id="aliceBitsBtn"  onclick="doStep(1)">1 Alice Generate Bits</button>
+          <button id="aliceBasesBtn" onclick="doStep(2)" disabled>2 Alice Choose Bases</button>
+        </div>
+
+        <section class="card">
+          <h2>Alice – Prepared Stream</h2>
+          <div id="aliceBits"  class="bit-grid"></div>
+          <div id="aliceBases" class="bit-grid"></div>
+        </section>
+
+        <!-- Step 3 + optical controls -->
+        <div class="protocol-rail">
+          <button id="bobBasesBtn"   onclick="doStep(3)"      disabled>3 Bob Choose Bases</button>
+          <button id="optExpBtn"     onclick="startOptical()" disabled>4 Optical Experiment</button>
+          <!-- Eve-ON path: two explicit buttons -->
+          <button id="eveInterceptBtn" onclick="eveIntercept()" disabled style="display:none;">
+            ⚠ Eve Intercept
+          </button>
+          <!-- Eve-OFF path: single button -->
+          <button id="pulseBtn"      onclick="nextPulse()"    disabled>🔦 Next pulse</button>
+          <button id="bobMeasureBtn" onclick="bobMeasure()"   disabled style="display:none;">
+            🔦 Bob Measure
+          </button>
+          <span id="pulseCounter" class="pulse-counter">Pulse 0 / 0</span>
+          <!-- Bob PD readings -->
+          <span style="margin-top:0.1rem;" class="badge">
+            Bob PD0: <span id="pd0">—</span>
+          </span>
+          <span class="badge" style="margin-left:0.5rem;">
+            Bob PD1: <span id="pd1">—</span>
+          </span>
+        </div>
+
+        <!-- Eve intercept panel — visible only when Eve is ON, mirrors Alice/Bob cards -->
+        <div id="eveInterceptPanel" class="eve-intercept-panel">
+          <div class="eve-panel-header">
+            <h2>⚠ Eve – Intercept &amp; Resend</h2>
+            <button class="eve-collapse-btn" id="eveCollapseBtn" onclick="toggleEvePanel()">
+              minimise ▲
+            </button>
+          </div>
+
+          <div id="evePanelBody" class="eve-panel-body">
+            <!-- Current-pulse phase indicator -->
+            <div style="display:flex;gap:0.5rem;align-items:center;margin-bottom:0.75rem;">
+              <span id="evePhase1Badge" class="eve-phase-badge">Phase 1: intercept</span>
+              <span style="color:#57606a;font-size:0.75rem;">→</span>
+              <span id="evePhase2Badge" class="eve-phase-badge">Phase 2: Bob measures</span>
+            </div>
+
+            <!-- Live PD readings for this pulse -->
+            <div class="eve-pd-row">
+              <span class="badge eve-badge">Eve PD0: <span id="evePd0">—</span></span>
+              <span class="badge eve-badge">Eve PD1: <span id="evePd1">—</span></span>
+              <span class="badge eve-badge">Eve bit: <span id="eveBit">—</span></span>
+              <span class="badge eve-badge">Eve basis: <span id="eveBasisSpan">—</span></span>
+            </div>
+
+            <!-- Basis chooser display (random, read-only like Alice/Bob) -->
+            <div style="margin-top:0.75rem;">
+              <strong style="font-size:0.85rem;color:#fbbf24;">Eve's random bases</strong>
+              <div id="eveBases" class="bit-grid"></div>
+            </div>
+
+            <!-- Measurement stream -->
+            <div style="margin-top:0.5rem;">
+              <strong style="font-size:0.85rem;color:#fbbf24;">Eve's measured bits</strong>
+              <div id="eveBits" class="bit-grid"></div>
+            </div>
+          </div><!-- /evePanelBody -->
+        </div>
+
+        <!-- Bob measurement -->
+        <section class="card">
+          <h2>Bob – Measurement Stream</h2>
+          <div id="bobBases" class="bit-grid"></div>
+          <strong style="margin-top:0.75rem;display:block;">Measured Bits</strong>
+          <div id="bobBits" class="bit-grid"></div>
+        </section>
+
+        <!-- Steps 5 -->
+        <div class="protocol-rail">
+          <button id="keySiftBtn"    onclick="handleSiftStep()" disabled>5 Key Sifting</button>
+          <button id="revealSiftBtn" onclick="handleSiftStep()" disabled>Compare bases pairs</button>
+        </div>
+
+        <section id="siftingCard" class="card locked">
+          <h2>Sifting</h2>
+          <div id="siftValidateGrid" class="bit-grid"></div>
+        </section>
+
+      </div><!-- /left-column -->
+
+      <!-- RIGHT COLUMN -->
+      <div class="right-column">
+
+        <div class="control-row">
+          <button id="verifyBtn"   class="step-btn" onclick="doStep(6)" disabled>6 Verify bits</button>
+          <button id="finalKeyBtn" class="step-btn" onclick="doStep(7)" disabled>7 Final key</button>
+        </div>
+
+        <section id="siftedKey" class="card locked">
+          <h2>Sifted Key</h2>
+          <div style="margin-top:0.75rem;">
+            <strong>Sifted key before bit verification</strong>
+            <div id="siftedKeyGrid" class="bit-grid"></div>
+          </div>
+        </section>
+
+        <section class="card locked" id="verifyCard">
+          <h2>Bit Verification (Public)</h2>
+          <p class="subtitle">Random subset revealed to estimate eavesdropping</p>
+          <div id="verifyBits"></div>
+        </section>
+
+        <section id="securityCard" class="card locked" style="min-width:220px;">
+          <h2>Security</h2>
+          <div>QBER: <span id="qber" class="badge"></span></div>
+          <div class="qber-bar">
+            <div id="qberFill" class="qber-fill"></div>
+          </div>
+          <div>Status: <span id="status" class="badge"></span></div>
+        </section>
+
+        <section class="card locked" id="finalKeyCard">
+          <h2>Final Secret Key</h2>
+          <div id="finalKey" class="bit-grid"></div>
+        </section>
+
+      </div><!-- /right-column -->
+
+    </main>
+  </div><!-- /quantumTab -->
+
+  <!-- ===== CLASSICAL TAB ===== -->
+  <div id="classicalTab" class="tab-content">
+    <section class="card">
+      <h2>Final Secret Key</h2>
+      <div id="classicalFinalKey" class="bit-grid"></div>
+    </section>
+    <div class="classical-wrapper">
+      <div id="encryptionCard" class="card locked">
+        <h2>🔐 Classical Channel</h2>
+        <p style="opacity:0.6;font-size:0.9rem;margin-top:-0.5rem;">After quantum key agreement</p>
+
+        <div class="message-row">
+          <div class="message-left">
+            <label class="section-label">Original Message</label>
+            <input id="userText" type="text" placeholder="HELLO" oninput="updateUserMessage()" />
+            <button id="sendMsgBtn" onclick="sendUserMessage()">Send Message</button>
+          </div>
+          <div class="message-right">
+            <label class="section-label">Decrypted Message</label>
+            <textarea id="decodedText" class="decoded-text" readonly placeholder="Waiting for message..."></textarea>
+          </div>
+        </div>
+
+        <div class="crypto-section">
+          <div class="section-title">Binary (ASCII)</div>
+          <div id="plaintext"  class="bit-grid"></div>
+          <div class="section-title">Secret Key</div>
+          <div id="keyBits"    class="bit-grid"></div>
+          <div class="section-title">Ciphertext (XOR)</div>
+          <div id="ciphertext" class="bit-grid"></div>
+          <div class="section-title">Bob Decrypts</div>
+          <div id="decrypted"  class="bit-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div><!-- /classicalTab -->
+
+  <footer style="padding:0.75rem 1.5rem;background:#020617;border-top:1px solid #1e293b;">
+    <button class="ghost-btn" onclick="reset()">Reset experiment</button>
+  </footer>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let protocolStage           = 0;
+let siftCursor              = 0;
+let eveInterceptedThisPulse = false;   // true between eve_intercept and bob_measure
+let allPulsesDone           = false;   // true only after all N_BITS pulses measured
+const MAX_STEPWISE_SIFT = 3;
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function renderBits(divId, arr, extraClass = '') {
+  const el = document.getElementById(divId);
+  el.innerHTML = arr.map(b =>
+    `<div class="bit${extraClass ? ' ' + extraClass : ''}">${b}</div>`
+  ).join('');
+}
+
+function textToBits(text) {
+  const bits = [];
+  new TextEncoder().encode(text).forEach(byte =>
+    byte.toString(2).padStart(8, '0').split('').forEach(b => bits.push(Number(b)))
+  );
+  return bits;
+}
+
+function bitsToText(bits) {
+  const bytes = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    const chunk = bits.slice(i, i + 8).join('');
+    if (chunk.length === 8) bytes.push(parseInt(chunk, 2));
+  }
+  return new TextDecoder().decode(new Uint8Array(bytes));
+}
+
+function computeLiveQBER(verifiedKey) {
+  if (!verifiedKey?.length) return 0;
+  return (verifiedKey.filter(v => v.error).length / verifiedKey.length) * 100;
+}
+
+// ─── Protocol buttons ─────────────────────────────────────────────────────────
+function updateProtocolButtons() {
+  document.getElementById('aliceBitsBtn').disabled  = protocolStage !== 0;
+  document.getElementById('aliceBasesBtn').disabled = protocolStage !== 1;
+  document.getElementById('bobBasesBtn').disabled   = protocolStage !== 2;
+  document.getElementById('optExpBtn').disabled     = protocolStage !== 3;
+  document.getElementById('keySiftBtn').disabled    = !(protocolStage === 4 && allPulsesDone);
+  document.getElementById('verifyBtn').disabled     = protocolStage !== 5;
+  document.getElementById('finalKeyBtn').disabled   = protocolStage !== 6;
+}
+
+function updateLocks() {
+  document.getElementById('siftingCard')?.classList.toggle('locked', protocolStage < 5);
+  document.getElementById('securityCard')?.classList.toggle('locked', protocolStage < 6);
+}
+
+// ─── Steps ────────────────────────────────────────────────────────────────────
+function doStep(n) {
+  if (n !== protocolStage + 1) return;
+  protocolStage = n;
+  updateProtocolButtons();
+  fetch(`/api/step/${n}`, { method: 'POST' })
+    .then(res => { if (res.ok) refresh(); });
+}
+
+function startOptical() {
+  if (protocolStage !== 3) return;
+  protocolStage = 4;
+  allPulsesDone           = false;
+  eveInterceptedThisPulse = false;
+  updateProtocolButtons();
+  fetch('/api/step/4', { method: 'POST' }).then(() => {
+    const eveActive = _isEveActive();
+    _updatePulseButtons(eveActive, false, false);
+    refresh();
+  });
+}
+
+// ─── Per-pulse measurement ─────────────────────────────────────────────────────
+//
+// Eve OFF: nextPulse() → single call to /api/optical/pulse (Bob only)
+// Eve ON:  eveIntercept() → /api/optical/eve_intercept  (Phase 1, shows Eve result)
+//          bobMeasure()   → /api/optical/bob_measure    (Phase 2, shows Bob result)
+
+function _isEveActive() {
+  return document.getElementById('eveInterceptPanel').classList.contains('active');
+}
+
+function _updatePulseButtons(eveActive, eveIntercepted, done) {
+  // Eve-ON buttons
+  document.getElementById('eveInterceptBtn').style.display = eveActive ? '' : 'none';
+  document.getElementById('bobMeasureBtn').style.display   = eveActive ? '' : 'none';
+  // Eve-OFF button
+  document.getElementById('pulseBtn').style.display        = eveActive ? 'none' : '';
+
+  if (done) {
+    document.getElementById('eveInterceptBtn').disabled = true;
+    document.getElementById('bobMeasureBtn').disabled   = true;
+    document.getElementById('pulseBtn').disabled        = true;
+    allPulsesDone = true;
+    updateProtocolButtons();   // enable keySiftBtn now that allPulsesDone is true
+    return;
+  }
+
+  if (eveActive) {
+    // Show "Eve Intercept" when waiting for intercept, "Bob Measure" after intercept
+    document.getElementById('eveInterceptBtn').disabled = eveIntercepted;
+    document.getElementById('bobMeasureBtn').disabled   = !eveIntercepted;
+    // Update phase badges
+    document.getElementById('evePhase1Badge').classList.toggle('done', eveIntercepted);
+    document.getElementById('evePhase2Badge').classList.toggle('done', false);
+  } else {
+    document.getElementById('pulseBtn').disabled = false;
+  }
+}
+
+function _appendEvePulse(d) {
+  document.getElementById('evePd0').textContent       = d.eve_pd0;
+  document.getElementById('evePd1').textContent       = d.eve_pd1;
+  document.getElementById('eveBit').textContent       = d.eve_bit;
+  document.getElementById('eveBasisSpan').textContent = d.eve_basis;
+
+  const eveBitGrid   = document.getElementById('eveBits');
+  const eveBasisGrid = document.getElementById('eveBases');
+
+  const eDiv = document.createElement('div');
+  eDiv.className   = 'bit eve-bit';
+  eDiv.textContent = d.eve_bit;
+  eveBitGrid.appendChild(eDiv);
+
+  const bDiv = document.createElement('div');
+  bDiv.className   = 'bit eve-basis';
+  bDiv.textContent = d.eve_basis;
+  eveBasisGrid.appendChild(bDiv);
+}
+
+function _appendBobPulse(d) {
+  document.getElementById('pd0').textContent = d.pd0;
+  document.getElementById('pd1').textContent = d.pd1;
+
+  const bobGrid = document.getElementById('bobBits');
+  const div = document.createElement('div');
+  div.className   = 'bit';
+  div.textContent = d.bit;
+  bobGrid.appendChild(div);
+
+  greyOutMeasuredBases(d.index);
+  updatePulseCounter(d.index + 1, d.total);
+}
+
+// Eve-OFF: single-call path (unchanged behaviour)
+function nextPulse() {
+  fetch('/api/optical/pulse', { method: 'POST' })
+    .then(res => res.json())
+    .then(d => {
+      _appendBobPulse(d);
+      _updatePulseButtons(false, false, d.done);
+    });
+}
+
+// Eve-ON Phase 1: Eve intercepts Alice's photon
+function eveIntercept() {
+  fetch('/api/optical/eve_intercept', { method: 'POST' })
+    .then(res => res.json())
+    .then(d => {
+      _appendEvePulse(d);
+      eveInterceptedThisPulse = true;
+      _updatePulseButtons(true, true, false);
+    });
+}
+
+// Eve-ON Phase 2: Bob measures Eve's re-sent photon
+function bobMeasure() {
+  fetch('/api/optical/bob_measure', { method: 'POST' })
+    .then(res => res.json())
+    .then(d => {
+      _appendBobPulse(d);
+      // Mark phase 2 badge done briefly, then reset for next pulse
+      document.getElementById('evePhase2Badge').classList.add('done');
+      eveInterceptedThisPulse = false;
+      _updatePulseButtons(true, false, d.done);
+    });
+}
+
+function greyOutMeasuredBases(index) {
+  ['aliceBases', 'bobBases', 'aliceBits', 'eveBases', 'eveBits'].forEach(id => {
+    const el = document.getElementById(id).children[index];
+    if (el) el.classList.add('measured');
+  });
+}
+
+function updatePulseCounter(current, total) {
+  document.getElementById('pulseCounter').innerHTML =
+    `Pulse <strong>${current}</strong> / ${total}`;
+}
+
+// ─── Sifting reveal ───────────────────────────────────────────────────────────
+function handleSiftStep() {
+  if (protocolStage === 4) {
+    protocolStage = 5;
+    updateProtocolButtons();
+    siftCursor = 0;
+    fetch('/api/step/5', { method: 'POST' })
+      .then(res => {
+        if (!res.ok) { protocolStage = 4; updateProtocolButtons(); return; }
+        document.getElementById('revealSiftBtn').disabled = false;
+        refresh();
+      });
+    return;
+  }
+  if (protocolStage === 5) {
+    refresh();
+    revealHybridSift();
+  }
+}
+
+function revealHybridSift() {
+  const grid  = document.getElementById('siftValidateGrid');
+  const total = grid.children.length;
+  if (total === 0) return;
+
+  if (siftCursor < Math.min(MAX_STEPWISE_SIFT, total)) {
+    grid.children[siftCursor].classList.add('show');
+    siftCursor++;
+    return;
+  }
+  for (let i = siftCursor; i < total; i++) {
+    grid.children[i].classList.add('show');
+  }
+  document.getElementById('revealSiftBtn').disabled = true;
+  updateProtocolButtons();
+  siftCursor = total;
+}
+
+// ─── Tab switching ────────────────────────────────────────────────────────────
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  const idx = tabName === 'quantum' ? 0 : 1;
+  document.querySelectorAll('.tab-content')[idx].classList.add('active');
+  document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+}
+
+// ─── Eve panel collapse ───────────────────────────────────────────────────────
+function toggleEvePanel() {
+  const body = document.getElementById('evePanelBody');
+  const btn  = document.getElementById('eveCollapseBtn');
+  const panel = document.getElementById('eveInterceptPanel');
+  const collapsed = body.classList.toggle('collapsed');
+  panel.classList.toggle('eve-collapsed', collapsed);
+  btn.textContent = collapsed ? 'expand ▼' : 'minimise ▲';
+}
+
+// ─── Reset / Eve ──────────────────────────────────────────────────────────────
+function reset() {
+  siftCursor              = 0;
+  protocolStage           = 0;
+  allPulsesDone           = false;
+  eveInterceptedThisPulse = false;
+  document.getElementById('revealSiftBtn').disabled = true;
+  // Clear Eve panel incremental grids
+  document.getElementById('eveBits').innerHTML  = '';
+  document.getElementById('eveBases').innerHTML = '';
+  document.getElementById('evePd0').textContent = '—';
+  document.getElementById('evePd1').textContent = '—';
+  document.getElementById('eveBit').textContent = '—';
+  document.getElementById('eveBasisSpan').textContent = '—';
+  document.getElementById('evePhase1Badge').classList.remove('done');
+  document.getElementById('evePhase2Badge').classList.remove('done');
+  // Restore Eve panel to expanded state
+  document.getElementById('evePanelBody').classList.remove('collapsed');
+  document.getElementById('eveInterceptPanel').classList.remove('eve-collapsed');
+  document.getElementById('eveCollapseBtn').textContent = 'minimise ▲';
+  updateProtocolButtons();
+  fetch('/api/reset', { method: 'POST' }).then(() => refresh());
+}
+
+function toggleEve() {
+  fetch('/api/toggle_eve', { method: 'POST' }).then(() => refresh());
+}
+
+// ─── Encryption helpers ───────────────────────────────────────────────────────
+function renderExpandedKey(containerId, bits, baseLength) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  if (!baseLength) return;
+  bits.forEach((bit, i) => {
+    const span = document.createElement('span');
+    span.textContent = bit;
+    span.classList.add('bit', Math.floor(i / baseLength) % 2 === 0 ? 'key-blue' : 'key-yellow');
+    container.appendChild(span);
+  });
+}
+
+function computeEncryption(d) {
+  const userText      = document.getElementById('userText').value;
+  const plaintextBits = textToBits(userText);
+  const keyBits       = d.message.final_key || [];
+
+  if (userText.length) resetSendUserMessage();
+
+  if (!keyBits.length) {
+    ['plaintext','keyBits','ciphertext','decrypted'].forEach(id => renderBits(id, []));
+    return;
+  }
+  if (!plaintextBits.length) return;
+
+  const expandedKey = plaintextBits.map((_, i) => keyBits[i % keyBits.length]);
+  const cipher      = plaintextBits.map((b, i) => b ^ expandedKey[i]);
+  const decrypted   = cipher.map((b, i)         => b ^ expandedKey[i]);
+
+  const box = document.getElementById('decodedText');
+  box.classList.add('filled');
+  box.value = bitsToText(decrypted);
+
+  renderBits('plaintext', plaintextBits);
+  renderExpandedKey('keyBits', expandedKey, keyBits.length);
+  renderBits('ciphertext', cipher);
+  renderBits('decrypted',  decrypted);
+}
+
+function updateUserMessage() { /* refresh wired via event listener below */ }
+
+function sendUserMessage() {
+  document.getElementById('sendMsgBtn').textContent = 'Message sent ✓';
+  refresh();
+}
+
+function resetSendUserMessage() {
+  document.getElementById('sendMsgBtn').textContent = 'Send Message';
+}
+
+// ─── Main refresh ─────────────────────────────────────────────────────────────
+async function refresh() {
+  const res = await fetch('/api/status');
+  const d   = await res.json();
+  protocolStage = d.stage;
+  updateLocks();
+
+  // ── Hardware status indicators ──
+  const bobHwOn = d.hw_mode;
+  const eveHwOn = d.eve_hw_mode;
+  document.getElementById('bobHwDot').className  = `hw-dot ${bobHwOn ? 'on' : 'off'}`;
+  document.getElementById('eveHwDot').className  = `hw-dot ${eveHwOn ? 'on' : 'off'}`;
+  document.getElementById('bobHwMode').textContent = bobHwOn ? 'I2C/ADS7830' : 'SIM';
+  document.getElementById('eveHwMode').textContent = eveHwOn ? 'BLE/ESP32'   : 'SIM';
+
+  // ── Eve panel visibility ──
+  const evePanel = document.getElementById('eveInterceptPanel');
+  const wasEveActive = evePanel.classList.contains('active');
+  evePanel.classList.toggle('active', d.eve);
+  document.getElementById('eveStatus').textContent = d.eve ? 'ON' : 'OFF';
+
+  // Re-sync pulse buttons when Eve toggle changes mid-session
+  if (d.stage === 4) {
+    const nBits = d.alice?.bits?.length ?? 0;
+    _updatePulseButtons(d.eve, eveInterceptedThisPulse,
+                        nBits > 0 && (d.bob?.bits?.length ?? 0) >= nBits);
+  }
+
+  // ── Alice bits (with sifting highlight) ──
+  const aliceBitsDiv = document.getElementById('aliceBits');
+  aliceBitsDiv.innerHTML = '';
+  d.alice.bits.forEach((b, i) => {
+    const cls = 'bit' + (d.sifting[i] ? (d.sifting[i].keep ? ' keep' : ' discard') : '');
+    aliceBitsDiv.innerHTML += `<div class="${cls}">${b}</div>`;
+  });
+
+  // ── Alice bases (with sifting highlight) ──
+  const aliceBasesDiv = document.getElementById('aliceBases');
+  aliceBasesDiv.innerHTML = '';
+  d.alice.bases.forEach((b, i) => {
+    const cls = 'bit basis' + (d.sifting[i] ? (d.sifting[i].keep ? ' keep' : ' discard') : '');
+    aliceBasesDiv.innerHTML += `<div class="${cls}">${b}</div>`;
+  });
+
+  // ── Bob bases (with sifting highlight) ──
+  const bobBasesDiv = document.getElementById('bobBases');
+  bobBasesDiv.innerHTML = '';
+  d.bob.bases.forEach((b, i) => {
+    const cls = 'bit basis' + (d.sifting[i] ? (d.sifting[i].keep ? ' keep' : ' discard') : '');
+    bobBasesDiv.innerHTML += `<div class="${cls}">${b}</div>`;
+  });
+
+  // ── PD & Eve readings ──
+  document.getElementById('pd0').textContent = d.bob.pd0;
+  document.getElementById('pd1').textContent = d.bob.pd1;
+
+  if (d.eve_data) {
+    if (d.eve_data.pd0 !== null) document.getElementById('evePd0').textContent = d.eve_data.pd0;
+    if (d.eve_data.pd1 !== null) document.getElementById('evePd1').textContent = d.eve_data.pd1;
+    // Rebuild Eve bit / basis grids from full history on each status refresh
+    const eveBitGrid   = document.getElementById('eveBits');
+    const eveBasisGrid = document.getElementById('eveBases');
+    eveBitGrid.innerHTML   = d.eve_data.bits.map(b  => `<div class="bit eve-bit">${b}</div>`).join('');
+    eveBasisGrid.innerHTML = d.eve_data.bases.map(b => `<div class="bit eve-basis">${b}</div>`).join('');
+  }
+
+  // ── Bob bits full redraw (incremental append handled by nextPulse) ──
+  const bobBitsDiv = document.getElementById('bobBits');
+  bobBitsDiv.innerHTML = '';
+  (d.bob.bits || []).forEach(b => {
+    bobBitsDiv.innerHTML += `<div class="bit">${b}</div>`;
+  });
+
+  document.getElementById('eveStatus').textContent = d.eve ? 'ON' : 'OFF';
+  // Only show QBER / status text once sifting has run
+  if (d.stage >= 6) {
+    document.getElementById('qber').textContent   = d.qber + '%';
+    document.getElementById('status').textContent = d.accepted ? 'ACCEPT' : 'REJECT';
+  } else {
+    document.getElementById('qber').textContent   = '—';
+    document.getElementById('status').textContent = '—';
+  }
+
+  // ── Sifting grid ──
+  if (d.stage >= 5 && d.sifting.length > 0) {
+    const grid = document.getElementById('siftValidateGrid');
+    document.getElementById('siftingCard').classList.remove('locked');
+    grid.innerHTML = '';
+    d.sifting.forEach((r, i) => {
+      const div = document.createElement('div');
+      div.className   = `bit sift ${r.keep ? 'keep-yes' : 'keep-no'}`;
+      div.textContent = r.keep ? '✓' : '✗';
+      if (i < siftCursor) div.classList.add('show');
+      grid.appendChild(div);
+    });
+  } else {
+    document.getElementById('siftValidateGrid').innerHTML = '';
+    document.getElementById('siftingCard').classList.add('locked');
+  }
+
+  // ── Sifted key ──
+  if (d.stage >= 6) {
+    document.getElementById('siftedKey').classList.remove('locked');
+    renderBits('siftedKeyGrid', d.message.key || []);
+  } else {
+    renderBits('siftedKeyGrid', []);
+    document.getElementById('siftedKey').classList.add('locked');
+  }
+
+  // ── Verified key grid ──
+  if (d.stage >= 6 && d.message.verified_key?.length > 0) {
+    const grid = document.getElementById('verifyBits');
+    grid.className = 'bit-grid';
+    grid.innerHTML = '';
+    document.getElementById('verifyCard').classList.remove('locked');
+    document.getElementById('securityCard').classList.remove('locked');
+
+    const verifiedMap = Object.fromEntries(d.message.verified_key.map(v => [v.index, v]));
+    d.message.key.forEach((bit, index) => {
+      const v   = verifiedMap[index];
+      const div = document.createElement('div');
+      if (v) {
+        div.className = `bit public ${v.error ? 'error' : 'keep'}`;
+        div.innerHTML = `<span class="bit-index">${index}</span>
+                         <span class="bit-value">${v.bit}</span>
+                         <span class="bit-check">${v.error ? '✗' : '✓'}</span>`;
+      } else {
+        div.className = 'bit hidden';
+        div.innerHTML = `<span class="bit-index">${index}</span>
+                         <span class="bit-value">•</span>`;
+      }
+      grid.appendChild(div);
+    });
+
+    // QBER bar — computed from the error flags on the verified sample
+    // (matches backend state["qber"] but as a float for the bar width)
+    const qberLive = computeLiveQBER(d.message.verified_key);
+    document.getElementById('qberFill').style.width = Math.min(qberLive, 100) + '%';
+    // Show the authoritative backend integer value so it agrees with status
+    document.getElementById('qber').textContent = d.qber + '%';
+    document.getElementById('qber').classList.toggle('qber-alert', d.qber > 0);
+  } else {
+    document.getElementById('verifyBits').innerHTML = '';
+    document.getElementById('verifyCard').classList.add('locked');
+    document.getElementById('securityCard').classList.add('locked');
+    document.getElementById('qberFill').style.width = '0%';
+    document.getElementById('qber').classList.remove('qber-alert');
+  }
+
+  // ── Final key ──
+  if (d.accepted) {
+    document.getElementById('finalKeyCard').classList.remove('locked');
+    renderBits('finalKey',          d.message.final_key);
+    renderBits('classicalFinalKey', d.message.final_key);
+  } else {
+    renderBits('finalKey',          []);
+    renderBits('classicalFinalKey', []);
+    document.getElementById('finalKeyCard').classList.add('locked');
+  }
+
+  // ── Encryption card ──
+  const encCard  = document.getElementById('encryptionCard');
+  const keyReady = d.stage >= 6 && d.accepted;
+  encCard.classList.toggle('locked', !keyReady);
+  window.msgLocked = !keyReady;
+  computeEncryption(d);
+
+  // ── Reveal right column once Bob has bases ──
+  document.querySelector('.right-column')
+    .classList.toggle('revealed', d.bob.bases?.length > 0);
+}
+
+// ─── Bootstrap ────────────────────────────────────────────────────────────────
+document.getElementById('userText').addEventListener('input', () => refresh());
+refresh();
+</script>
+</body>
+</html>
